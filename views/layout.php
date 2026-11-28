@@ -20,15 +20,16 @@ function formattedDate(?string $date): string
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f6f7f3">
+    <meta name="theme-color" content="#0e1512">
     <title>LTA IDWIKI</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/ltaidwiki.svg">
     <link rel="stylesheet" href="/assets/app.css">
     <link rel="stylesheet" href="/assets/dark.css">
 </head>
 <body>
 <header class="topbar">
     <a class="brand" href="/" aria-label="LTA IDWIKI beranda">
-        <span class="brand-mark">L<span>T</span></span>
+        <img class="brand-icon" src="/assets/ltaidwiki.svg" alt="" aria-hidden="true">
         <span class="brand-name">LTA IDWIKI</span>
     </a>
     <div class="topbar-right">
