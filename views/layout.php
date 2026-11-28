@@ -190,7 +190,7 @@ function formattedDate(?string $date): string
                             <strong><?= h($selectedCase['updated_by_username']) ?></strong>
                         </div>
                     </div>
-                    <div class="detail-columns"><article><p class="eyebrow">RINGKASAN</p><p class="prose"><?= nl2br(h($selectedCase['summary'])) ?></p><p class="eyebrow">POLA PERILAKU</p><p class="prose"><?= nl2br(h($selectedCase['pattern'])) ?></p></article></div>
+                    <div class="detail-columns"><article><p class="eyebrow">RINGKASAN</p><p class="prose"><?= nl2br(h($selectedCase['summary'])) ?></p><p class="eyebrow">POLA PERILAKU</p><p class="prose"><?= nl2br(h($selectedCase['pattern'])) ?></p><p class="eyebrow">ALAMAT DAN RENTANG IP</p><p class="prose"><?= trim((string) $selectedCase['ip_addresses']) !== '' ? nl2br(h($selectedCase['ip_addresses'])) : 'Belum ada data IP.' ?></p></article></div>
                 </section>
             <?php else: ?>
                 <section class="stats-row">

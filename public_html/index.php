@@ -75,7 +75,6 @@ try {
                     );
                     $insertValues = $values;
                     unset($insertValues['user_id']);
-                    $insertValues['ip_addresses'] = '';
                     $insertValues['created_by'] = $user['id'];
                     $insertValues['updated_by'] = $user['id'];
                     $statement->execute($insertValues);
@@ -100,7 +99,7 @@ try {
                     $updateValues = $values;
                     $updateValues['id'] = $id;
                     $statement = $pdo->prepare(
-                        'UPDATE cases SET lta = :lta, summary = :summary, pattern = :pattern, status = :status, severity = :severity, first_seen = :first_seen, updated_by = :user_id WHERE id = :id'
+                        'UPDATE cases SET lta = :lta, summary = :summary, pattern = :pattern, status = :status, severity = :severity, first_seen = :first_seen, ip_addresses = :ip_addresses, updated_by = :user_id WHERE id = :id'
                     );
                     $statement->execute($updateValues);
                     $caseId = $id;
