@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 $statusLabels = ['active' => 'Aktif', 'watch' => 'Dipantau', 'closed' => 'Ditutup'];
 $severityLabels = ['low' => 'Rendah', 'medium' => 'Sedang', 'high' => 'Tinggi'];
-$roleLabels = ['pending' => 'Menunggu', 'user' => 'Pengguna', 'admin' => 'Administrator'];
+$roleLabels = ['user' => 'Pengguna', 'admin' => 'Administrator'];
 
 if (!function_exists('h')) {
     function h(string $value): string
@@ -42,17 +42,25 @@ function formattedDate(?string $date): string
     <div class="topbar-right">
         <span class="privacy-note"><span class="privacy-dot"></span>Pusat Data LTA Wikipedia Bahasa Indonesia</span>
         <?php if ($user !== null): ?>
-            <?php if (($user['role'] ?? '') === 'admin'): ?>
-                <a class="top-link" href="/panel-admin/">Panel Admin</a>
-            <?php endif; ?>
-            <span class="user-chip"><span class="avatar"><?= h(mb_strtoupper(mb_substr($user['username'], 0, 1))) ?></span><?= h($user['username']) ?></span>
-            <form method="post" action="/" class="inline-form">
-                <input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>">
-                <input type="hidden" name="action" value="logout">
-                <button class="quiet-button" type="submit">Keluar Log</button>
-            </form>
+            <details class="profile-menu">
+                <summary class="user-chip" aria-label="Menu profil <?= h($user['username']) ?>">
+                    <span class="avatar"><?= h(mb_strtoupper(mb_substr($user['username'], 0, 1))) ?></span>
+                    <span class="profile-name"><?= h($user['username']) ?></span>
+                    <span class="profile-chevron" aria-hidden="true">⌄</span>
+                </summary>
+                <div class="profile-popover">
+                    <?php if (($user['role'] ?? '') === 'admin'): ?>
+                        <a class="profile-menu-link" href="/panel-admin/">Panel Admin</a>
+                    <?php endif; ?>
+                    <form method="post" action="/" class="profile-menu-form">
+                        <input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>">
+                        <input type="hidden" name="action" value="logout">
+                        <button class="profile-menu-logout" type="submit">Keluar Log</button>
+                    </form>
+                </div>
+            </details>
         <?php else: ?>
-            <a class="button button-dark button-small" href="/oauth.php?start=1">Masuk dengan akun Wikimedia <span aria-hidden="true">↗</span></a>
+            <a class="button button-dark button-small" href="/oauth.php?start=1">Masuk Log <span aria-hidden="true">↗</span></a>
         <?php endif; ?>
     </div>
 </header>
@@ -94,17 +102,7 @@ function formattedDate(?string $date): string
                     <span class="entry-foot">AKSES TERBATAS</span>
                 </article>
             </div>
-            <div class="entry-notice"><strong><big>𝐢</big></strong> <p>Akun baru akan mendapatkan akses setelah autentikasi. Akses diberikan oleh administrator jika akun tersebut memiliki hak Pembaca IP akun sementara dan/atau lebih.</p><span class="entry-notice-label">CATATAN</span></div>
-        </section>
-    <?php elseif (($user['role'] ?? '') === 'pending'): ?>
-        <section class="pending-page">
-            <p class="eyebrow"><span class="eyebrow-rule"></span>PUSAT DATA LTA · IDWIKI</p>
-            <div class="pending-status-mark" aria-hidden="true"><span></span></div>
-            <span class="role-pill role-pending">HAK AKSES TERBATASI</span>
-            <h1>Akun sedang <span>ditinjau</span></h1>
-            <p class="pending-copy">Hai <?= h($user['username']) ?>! Autentikasi akun Wikimedia berhasil, tetapi akses ke arsip LTA belum diberikan oleh administrator.</p>
-            <div class="pending-divider"></div>
-            <p class="pending-footnote">Status akun: <strong>Hak akses terbatasi</strong></p>
+            <div class="entry-notice"><strong><big>!</big></strong> <p>Akun Wikimedia yang belum diizinkan tidak dapat masuk. Hubungi administrator situs agar nama pengguna Anda ditambahkan ke daftar akses.</p><span class="entry-notice-label">AKSES TERBATAS</span></div>
         </section>
     <?php else: ?>
         <section class="page-heading">
@@ -124,10 +122,25 @@ function formattedDate(?string $date): string
         </section>
         <?php if ($page === 'admin' && ($user['role'] ?? '') === 'admin'): ?>
             <section class="panel-section user-management">
-                <div class="section-heading"><div><p class="eyebrow">AKSES</p><h2>Kelola pengguna</h2></div><span class="result-count"><?= count($users) ?> akun</span></div>
-                <div class="table-wrap"><table><thead><tr><th>Pengguna</th><th>Peran</th><th>Bergabung</th><th>Masuk terakhir</th><th>Ubah peran</th></tr></thead><tbody>
+                <div class="section-heading"><div><p class="eyebrow">DAFTAR AKSES</p><h2>Pengguna yang diizinkan</h2></div><span class="result-count"><?= count($users) ?> akun</span></div>
+                <form method="post" action="/" class="authorize-form">
+                    <input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>">
+                    <input type="hidden" name="action" value="authorize-user">
+                    <label class="authorize-name">Nama pengguna Wikimedia<input name="username" maxlength="255" required autocomplete="off" placeholder="Contoh: ExampleEditor"></label>
+                    <label class="authorize-role">Akses<select name="role"><option value="user">Pengguna</option><option value="admin">Administrator</option></select></label>
+                    <button class="button button-dark" type="submit">Tambah akses <span aria-hidden="true">＋</span></button>
+                </form>
+                <div class="table-wrap"><table><thead><tr><th>Nama pengguna</th><th>Akses</th><th>Ditambahkan</th><th>Login terakhir</th><th>Ubah akses</th><th></th></tr></thead><tbody>
                 <?php foreach ($users as $account): ?>
-                    <tr><td class="account-name"><?= h($account['username']) ?></td><td><span class="role-pill role-<?= h($account['role']) ?>"><?= h($roleLabels[$account['role']] ?? $account['role']) ?></span></td><td><?= h(formattedDate($account['created_at'])) ?></td><td><?= h(formattedDate($account['last_login'])) ?></td><td><form method="post" action="/" class="role-form"><input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>"><input type="hidden" name="action" value="set-role"><input type="hidden" name="user_id" value="<?= (int) $account['id'] ?>"><select name="role" aria-label="Peran untuk <?= h($account['username']) ?>"><?php foreach ($roleLabels as $key => $label): ?><option value="<?= h($key) ?>" <?= $account['role'] === $key ? 'selected' : '' ?>><?= h($label) ?></option><?php endforeach; ?></select><button class="icon-button" type="submit" aria-label="Simpan peran">↗</button></form></td></tr>
+                    <tr>
+                        <td class="account-name"><?= h($account['username']) ?></td>
+                        <td><span class="role-pill role-<?= h($account['role']) ?>"><?= h($roleLabels[$account['role']] ?? $account['role']) ?></span></td>
+                        <td><?= h(formattedDate($account['created_at'])) ?></td>
+                        <td><?= h(formattedDate($account['last_login'] ?? null)) ?></td>
+                        <?php $isSelf = mb_strtolower($account['username']) === mb_strtolower($user['username']); ?>
+                        <td><?php if ($isSelf): ?>Akses Anda tidak dapat diubah di sini.<?php else: ?><form method="post" action="/" class="role-form"><input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>"><input type="hidden" name="action" value="authorize-user"><input type="hidden" name="username" value="<?= h($account['username']) ?>"><select name="role" aria-label="Akses untuk <?= h($account['username']) ?>"><?php foreach ($roleLabels as $key => $label): ?><option value="<?= h($key) ?>" <?= $account['role'] === $key ? 'selected' : '' ?>><?= h($label) ?></option><?php endforeach; ?></select><button class="icon-button" type="submit" aria-label="Simpan akses">↗</button></form><?php endif; ?></td>
+                        <td><?php if (!$isSelf): ?><form method="post" action="/" class="role-form" onsubmit="return confirm('Cabut akses <?= h($account['username']) ?>?')"><input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>"><input type="hidden" name="action" value="remove-authorized-user"><input type="hidden" name="authorized_id" value="<?= (int) $account['authorized_id'] ?>"><button class="icon-button remove-access" type="submit" aria-label="Cabut akses <?= h($account['username']) ?>">×</button></form><?php endif; ?></td>
+                    </tr>
                 <?php endforeach; ?>
                 </tbody></table></div>
             </section>

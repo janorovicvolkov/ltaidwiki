@@ -2,12 +2,22 @@ CREATE TABLE IF NOT EXISTS users (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     wiki_user_id VARCHAR(64) NOT NULL UNIQUE,
     username VARCHAR(255) NOT NULL,
-    role ENUM('pending', 'user', 'admin') NOT NULL DEFAULT 'pending',
+    role ENUM('user', 'admin') NOT NULL DEFAULT 'user',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     last_login TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     log JSON NOT NULL,
     INDEX users_role_idx (role),
     INDEX users_username_idx (username)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS authorized_users (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(255) NOT NULL UNIQUE,
+    role ENUM('user', 'admin') NOT NULL DEFAULT 'user',
+    added_by BIGINT UNSIGNED NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT authorized_users_added_by_fk FOREIGN KEY (added_by) REFERENCES users (id),
+    INDEX authorized_users_role_idx (role)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS cases (

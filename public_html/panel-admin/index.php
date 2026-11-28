@@ -25,7 +25,7 @@ try {
 
 	requireRole($user, ['admin']);
 	$users = db()->query(
-		'SELECT id, username, role, created_at, last_login FROM users ORDER BY role, username'
+		' SELECT authorized_users.id AS authorized_id, authorized_users.username, authorized_users.role, authorized_users.created_at, users.id AS user_id, users.last_login FROM authorized_users LEFT JOIN users ON LOWER(users.username) = LOWER(authorized_users.username) ORDER BY authorized_users.role, authorized_users.username'
 	)->fetchAll();
 } catch (Throwable $exception) {
 	if (http_response_code() < 400) {

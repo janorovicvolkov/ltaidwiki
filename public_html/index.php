@@ -6,11 +6,7 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 try {
     $user = currentUser();
-    $isPending = $user !== null && $user['role'] === 'pending';
     $hasCaseAccess = $user !== null && in_array($user['role'], ['user', 'admin'], true);
-    if ($isPending) {
-        $page = 'pending';
-    }
     if ($method === 'POST') {
         if ($user === null) {
             http_response_code(401);
@@ -126,48 +122,69 @@ try {
             flash($id === null ? 'Kasus baru berhasil ditambahkan.' : 'Perubahan kasus berhasil disimpan.');
             redirect('/');
         }
-        if ($action === 'set-role') {
+        if ($action === 'authorize-user') {
             requireRole($user, ['admin']);
-            $targetId = filter_input(INPUT_POST, 'user_id', FILTER_VALIDATE_INT);
-            $role = (string) ($_POST['role'] ?? 'pending');
-            if (!$targetId || !in_array($role, ['pending', 'user', 'admin'], true)) {
+            $username = trim((string) ($_POST['username'] ?? ''));
+            $role = (string) ($_POST['role'] ?? 'user');
+            if ($username === '' || mb_strlen($username) > 255 || preg_match('/[\x00-\x1F\x7F]/', $username)) {
+                throw new InvalidArgumentException('Nama pengguna Wikimedia tidak valid.');
+            }
+            if (!in_array($role, ['user', 'admin'], true)) {
                 throw new InvalidArgumentException('Peran pengguna tidak valid.');
             }
-            if ($targetId === (int) $user['id'] && $role !== 'admin') {
-                throw new InvalidArgumentException('Admin tidak dapat menurunkan perannya sendiri.');
-            }
+
             $pdo = db();
             $pdo->beginTransaction();
-
             try {
-                $lookup = $pdo->prepare('SELECT role, log FROM users WHERE id = :id FOR UPDATE');
-                $lookup->execute(['id' => $targetId]);
+                $lookup = $pdo->prepare('SELECT id, role FROM authorized_users WHERE LOWER(username) = LOWER(:username) FOR UPDATE');
+                $lookup->execute(['username' => $username]);
                 $target = $lookup->fetch();
+                $isSelf = mb_strtolower($username) === mb_strtolower($user['username']);
 
-                if (!$target) {
-                    throw new InvalidArgumentException('Pengguna tidak ditemukan.');
+                if ($isSelf && $role !== 'admin') {
+                    throw new InvalidArgumentException('Admin tidak dapat menurunkan perannya sendiri.');
+                }
+                if ($target && $target['role'] === 'admin' && $role !== 'admin') {
+                    $adminCount = (int) $pdo->query("SELECT COUNT(*) FROM authorized_users WHERE role = 'admin'")->fetchColumn();
+                    if ($adminCount <= 1) {
+                        throw new InvalidArgumentException('Tidak dapat menghapus atau menurunkan satu-satunya admin.');
+                    }
                 }
 
-                $log = json_decode((string) $target['log'], true);
-                if (!is_array($log) || !array_is_list($log)) {
-                    $log = [];
+                if ($target) {
+                    $save = $pdo->prepare('UPDATE authorized_users SET role = :role WHERE id = :id');
+                    $save->execute(['role' => $role, 'id' => $target['id']]);
+                    $message = 'Hak akses pengguna berhasil diperbarui.';
+                } else {
+                    $save = $pdo->prepare(
+                        'INSERT INTO authorized_users (username, role, added_by) VALUES (:username, :role, :added_by)'
+                    );
+                    $save->execute(['username' => $username, 'role' => $role, 'added_by' => $user['id']]);
+                    $message = 'Pengguna berhasil ditambahkan ke daftar yang diizinkan.';
                 }
-                if ($target['role'] !== $role) {
+
+                $accountLookup = $pdo->prepare('SELECT id, log FROM users WHERE LOWER(username) = LOWER(:username)');
+                $accountLookup->execute(['username' => $username]);
+                $account = $accountLookup->fetch();
+                if ($account) {
+                    $log = json_decode((string) $account['log'], true);
+                    if (!is_array($log) || !array_is_list($log)) {
+                        $log = [];
+                    }
                     $log[] = [
-                        'event' => 'role_changed',
+                        'event' => $target ? 'role_changed' : 'approved',
                         'at' => gmdate(DATE_ATOM),
-                        'from' => $target['role'],
                         'to' => $role,
                         'changed_by' => $user['username'],
                     ];
+                    $accountUpdate = $pdo->prepare('UPDATE users SET role = :role, log = :log WHERE id = :id');
+                    $accountUpdate->execute([
+                        'role' => $role,
+                        'log' => json_encode($log, JSON_THROW_ON_ERROR),
+                        'id' => $account['id'],
+                    ]);
                 }
 
-                $statement = $pdo->prepare('UPDATE users SET role = :role, log = :log WHERE id = :id');
-                $statement->execute([
-                    'role' => $role,
-                    'log' => json_encode($log, JSON_THROW_ON_ERROR),
-                    'id' => $targetId,
-                ]);
                 $pdo->commit();
             } catch (Throwable $exception) {
                 if ($pdo->inTransaction()) {
@@ -176,7 +193,67 @@ try {
                 throw $exception;
             }
 
-            flash('Peran pengguna berhasil diperbarui.');
+            flash($message);
+            redirect('/panel-admin/');
+        }
+
+        if ($action === 'remove-authorized-user') {
+            requireRole($user, ['admin']);
+            $authorizedId = filter_input(INPUT_POST, 'authorized_id', FILTER_VALIDATE_INT);
+            if (!$authorizedId) {
+                throw new InvalidArgumentException('Pengguna yang dipilih tidak valid.');
+            }
+
+            $pdo = db();
+            $pdo->beginTransaction();
+            try {
+                $lookup = $pdo->prepare('SELECT username, role FROM authorized_users WHERE id = :id FOR UPDATE');
+                $lookup->execute(['id' => $authorizedId]);
+                $target = $lookup->fetch();
+                if (!$target) {
+                    throw new InvalidArgumentException('Pengguna yang dipilih tidak ditemukan.');
+                }
+                if (mb_strtolower($target['username']) === mb_strtolower($user['username'])) {
+                    throw new InvalidArgumentException('Admin tidak dapat menghapus dirinya sendiri dari daftar akses.');
+                }
+                if ($target['role'] === 'admin') {
+                    $adminCount = (int) $pdo->query("SELECT COUNT(*) FROM authorized_users WHERE role = 'admin'")->fetchColumn();
+                    if ($adminCount <= 1) {
+                        throw new InvalidArgumentException('Tidak dapat menghapus satu-satunya admin.');
+                    }
+                }
+
+                $accountLookup = $pdo->prepare('SELECT id, log FROM users WHERE LOWER(username) = LOWER(:username)');
+                $accountLookup->execute(['username' => $target['username']]);
+                $account = $accountLookup->fetch();
+                if ($account) {
+                    $log = json_decode((string) $account['log'], true);
+                    if (!is_array($log) || !array_is_list($log)) {
+                        $log = [];
+                    }
+                    $log[] = [
+                        'event' => 'access_removed',
+                        'at' => gmdate(DATE_ATOM),
+                        'changed_by' => $user['username'],
+                    ];
+                    $accountUpdate = $pdo->prepare('UPDATE users SET log = :log WHERE id = :id');
+                    $accountUpdate->execute([
+                        'log' => json_encode($log, JSON_THROW_ON_ERROR),
+                        'id' => $account['id'],
+                    ]);
+                }
+
+                $delete = $pdo->prepare('DELETE FROM authorized_users WHERE id = :id');
+                $delete->execute(['id' => $authorizedId]);
+                $pdo->commit();
+            } catch (Throwable $exception) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                throw $exception;
+            }
+
+            flash('Akses pengguna dicabut. Catatan pengguna tetap tersimpan.');
             redirect('/panel-admin/');
         }
         throw new InvalidArgumentException('Aksi tidak dikenali.');
@@ -250,7 +327,6 @@ try {
     $recentActivity = $recentActivity ?? [];
     $isUser = $isUser ?? false;
     $isAdmin = $isAdmin ?? false;
-    $isPending = $isPending ?? ($user !== null && ($user['role'] ?? '') === 'pending');
     $flashMessage = $flashMessage ?? null;
     $searchValue = $searchValue ?? '';
 }

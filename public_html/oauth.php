@@ -54,6 +54,18 @@ try {
     }
 
     $pdo = db();
+    $authorization = $pdo->prepare(
+        'SELECT role FROM authorized_users WHERE LOWER(username) = LOWER(:username)'
+    );
+    $authorization->execute(['username' => $username]);
+    $approvedRole = $authorization->fetchColumn();
+
+    if (!in_array($approvedRole, ['user', 'admin'], true)) {
+        throw new RuntimeException(
+            'Akun Wikimedia ini belum diizinkan. Hubungi administrator situs agar nama pengguna Anda ditambahkan.'
+        );
+    }
+
     $pdo->beginTransaction();
 
     try {
@@ -73,7 +85,7 @@ try {
             $insert->execute([
                 'wiki_id' => $wikiId,
                 'username' => $username,
-                'role' => 'pending',
+                'role' => $approvedRole,
                 'log' => json_encode([$loginEvent], JSON_THROW_ON_ERROR),
             ]);
             $userId = (int) $pdo->lastInsertId();
@@ -85,10 +97,11 @@ try {
             $log[] = $loginEvent;
 
             $update = $pdo->prepare(
-                'UPDATE users SET username = :username, last_login = CURRENT_TIMESTAMP, log = :log WHERE id = :id'
+                'UPDATE users SET username = :username, role = :role, last_login = CURRENT_TIMESTAMP, log = :log WHERE id = :id'
             );
             $update->execute([
                 'username' => $username,
+                'role' => $approvedRole,
                 'log' => json_encode($log, JSON_THROW_ON_ERROR),
                 'id' => $account['id'],
             ]);

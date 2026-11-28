@@ -1,6 +1,6 @@
 # LTAid Wiki
 
-A private, Indonesian-language case directory for documenting long-term abuse patterns affecting Indonesian Wikipedia. Every visitor must sign in with a Wikimedia account. Newly seen accounts have read-only access; administrators approve editors.
+A private, Indonesian-language case directory for documenting long-term abuse patterns affecting Indonesian Wikipedia. Every visitor must sign in with a Wikimedia account, and only usernames added by an administrator can access the application. Newly seen accounts have read-only access; administrators approve editors.
 
 The database starts empty. Add only reviewed, relevant, publicly verifiable evidence. Do not record private personal information or unsupported allegations. A Wikimedia login identifies an account; it does not by itself establish that the account is trustworthy.
 
@@ -50,20 +50,25 @@ The application requests temporary credentials, redirects the user to Wikimedia 
 
 ## Access model
 
-- Signed-in users can browse, search, and view case records.
-- On the first successful Wikimedia OAuth callback, the app automatically stores the stable Wikimedia user ID and current username in `users`; no pre-seeded username row is needed just to sign in.
-- Newly registered users have the `pending` role and cannot edit.
-- Users and administrators can create and update cases.
-- Administrators can promote or demote users. Account roles are stored in the database and are not changed during OAuth login; set the initial administrator role directly in the `users` table.
+- An administrator must add a Wikimedia username to `authorized_users` before it can sign in. Unknown OAuth identities are rejected without creating a `users` row.
+- Administrators manage the approved username list at `/panel-admin/`, assigning `user` or `admin` access and revoking access when needed.
+- Removing a name revokes app access on the next request, but retains the corresponding `users` row so existing case records and audit references remain valid.
+- Administrators cannot remove or demote themselves, and the final administrator cannot be removed or demoted.
+
+For a fresh database, add the first admin before OAuth sign-in:
+
+```sql
+INSERT INTO authorized_users (username, role) VALUES ('ExactWikimediaUsername', 'admin');
+```
 
 The app is intended for deployment behind HTTPS. Restrict database credentials to this application's database, back up the database, and review access and retention practices before using real moderation data.
 
 ## Toolforge deployment
 
-Toolforge's PHP 8.4 web service serves PHP files from `$HOME/public_html` at `https://<tool-name>.toolforge.org/`. Keep the application repository outside the document root and point `public_html` at its `public/` directory so `app/`, `views/`, `.env`, and `vendor/` are not web-accessible. Install Composer dependencies in the Toolforge PHP 8.4 environment (`composer install --no-dev --optimize-autoloader`) before starting or restarting the web service.
+Toolforge's PHP 8.4 web service serves PHP files from `$HOME/public_html` at `https://<tool-name>.toolforge.org/`. Publish the contents of this repository's `public_html/` directory as the document root, and keep `app/`, `views/`, `.env`, and `vendor/` outside the web root. Install Composer dependencies in the Toolforge PHP 8.4 environment (`composer install --no-dev --optimize-autoloader`) before starting or restarting the web service.
 
 Create a writable ToolsDB database for the tool account (its name must be `<credential-user>__<database-name>`). In `.env`, set `DB_HOST=tools.db.svc.wikimedia.cloud` and `DB_NAME` to that full database name. The app reads the database username and password from `$HOME/replica.my.cnf` when `DB_USER` and `DB_PASSWORD` are blank. Use ToolsDB, not the read-only Wiki Replica databases, for this app's tables and case records. Apply `database/schema.sql` to the selected database using the Toolforge MariaDB client; the schema only creates tables in the currently selected database.
 
-Register the OAuth consumer with the exact production callback `https://<tool-name>.toolforge.org/?oauth=callback`, then set the same value as `WIKIMEDIA_CALLBACK_URL`. Keep the consumer secret outside the repository and configure it in the Toolforge runtime environment or a private `.env` file. Start the PHP service with `toolforge webservice php8.4 start`; inspect Toolforge webservice logs and `$HOME/error.log` if requests fail. OAuth grants identify the Wikimedia account for this application's login; the app does not query or expose private IP, ISP, or geolocation data.
+Register the OAuth consumer with the exact production callback `https://<tool-name>.toolforge.org/oauth.php?callback=1`, then set the same value as `WIKIMEDIA_CALLBACK_URL`. Keep the consumer secret outside the repository and configure it in the Toolforge runtime environment or a private `.env` file. Start the PHP service with `toolforge webservice php8.4 start`; inspect Toolforge webservice logs and `$HOME/error.log` if requests fail. OAuth grants identify the Wikimedia account for this application's login; the app does not query or expose private IP, ISP, or geolocation data.
 
-The audit panel requires the `case_activity` table. On an existing installation created from the edited schema that already has `description` and `users.log`, run `database/migrations/20261128_sync_case_fields.sql` once to add `last_seen` and `evidence_urls`. Fresh installs should use `database/schema.sql` and should not run that migration. The application does not read or write private IP/range columns; the fresh schema does not define them.
+For an existing database with the old `pending/user/admin` enum, run `database/migrations/20261128_authorized_user_allowlist.sql` once. It creates `authorized_users`, copies existing `user` and `admin` accounts into it, leaves old pending accounts unapproved, and removes `pending` from the enum. Fresh installs should use the current `database/schema.sql` and should not run the migration.

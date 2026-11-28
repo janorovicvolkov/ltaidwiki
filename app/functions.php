@@ -136,7 +136,9 @@ function currentUser(): ?array
         return null;
     }
 
-    $statement = db()->prepare('SELECT id, username, role FROM users WHERE id = :id');
+    $statement = db()->prepare(
+        'SELECT users.id, users.username, authorized_users.role FROM users INNER JOIN authorized_users ON LOWER(authorized_users.username) = LOWER(users.username) WHERE users.id = :id'
+    );
     $statement->execute(['id' => $_SESSION['user_id']]);
     $user = $statement->fetch();
 
