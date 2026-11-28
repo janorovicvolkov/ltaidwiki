@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-require dirname(__DIR__, 2) . '/app/bootstrap.php';
-
 $page = 'admin';
 $user = currentUser();
 $isAdmin = $user !== null && $user['role'] === 'admin';

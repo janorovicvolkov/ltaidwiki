@@ -1,6 +1,5 @@
 <?php
 declare(strict_types=1);
-require dirname(__DIR__) . '/app/bootstrap.php';
 $page = $_GET['page'] ?? 'cases';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
