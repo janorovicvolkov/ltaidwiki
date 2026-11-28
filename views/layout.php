@@ -68,7 +68,7 @@ function formattedDate(?string $date): string
         <section class="entry-page">
             <div class="entry-heading">
                 <p class="eyebrow"><span class="eyebrow-rule"></span>PUSAT DATA LTA · IDWIKI</p>
-                <h1>Arsip LTA <span>Wikipedia</span></h1>
+                <h1>Database Penyalahguna Jangka Panjang <span>Wikipedia</span></h1>
                 <p>Dokumentasi kasus Penyalahguna Jangka Panjang, dikelola komunitas dengan catatan perubahan yang dapat ditinjau.</p>
             </div>
             <div class="entry-grid">
@@ -111,11 +111,11 @@ function formattedDate(?string $date): string
             <div>
                 <p class="eyebrow"><span class="eyebrow-rule"></span>PUSAT DATA LTA · IDWIKI</p>
                 <?php if ($page === 'admin'): ?>
-                    <h1>Panel <span>Admin</span></h1>
-                    <p class="page-subtitle">Kelola akses dan peran pengguna.</p>
+                    <h1>Panel <span>Administrator</span></h1>
+                    <p class="page-subtitle">Kelola akses dan peran pengguna di database.</p>
                 <?php else: ?>
-                    <h1>Basis Data <span>LTA</span></h1>
-                    <p class="page-subtitle">Dokumentasi pola gangguan jangka panjang berbasis bukti.</p>
+                    <h1>Database Penyalahguna Jangka Panjang <span>Wikipedia</span></h1>
+                    <p class="page-subtitle">Dokumentasi kasus Penyalahguna Jangka Panjang, dikelola komunitas dengan catatan perubahan yang dapat ditinjau.</p>
                 <?php endif; ?>
             </div>
             <?php if ($page !== 'admin' && ($isUser || $isAdmin)): ?>
@@ -153,7 +153,7 @@ function formattedDate(?string $date): string
                             <label class="full-width">Pertama kali tercatat<input type="date" name="first_seen" value="<?= h((string) ($formCase['first_seen'] ?? '')) ?>"></label>
                         </div>
                         <div class="form-caution">
-                            <span>!</span>
+                            <span><strong><big>!</big></strong></span>
                             <p>Gunakan bukti publik yang relevan. Hindari memuat spekulasi atau klaim yang tidak dapat diverifikasi buktinya.</p>
                         </div>
                         <button class="button button-dark" type="submit">Simpan <span aria-hidden="true">↗</span></button>
@@ -281,7 +281,9 @@ function formattedDate(?string $date): string
                     <p class="activity-note">Riwayat mencatat nama pengguna dan kolom yang berubah. Nilai lama tidak disalin ke panel aktivitas.</p>
                 </aside>
             </div>
-            <p class="content-caution"><span>i</span> Informasi disusun untuk keperluan moderasi komunitas. Verifikasi setiap bukti dan jangan memuat informasi yang tidak relevan.</p>
+            <p class="form-caution">
+                <span><strong><big>i</big></strong></span> Informasi disusun untuk keperluan komunitas. Verifikasi setiap bukti dan jangan memuat informasi yang tidak relevan.
+            </p>
         <?php endif; ?>
     <?php endif; ?>
 </main>
