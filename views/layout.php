@@ -30,13 +30,13 @@ function formattedDate(?string $date): string
     <meta name="theme-color" content="#0e1512">
     <title>LTA IDWIKI</title>
     <link rel="icon" type="image/svg+xml" href="/assets/ltaidwiki.svg">
-    <link rel="stylesheet" href="/assets/app.css">
-    <link rel="stylesheet" href="/assets/dark.css">
+    <link rel="stylesheet" href="/assets/app.css?v=20261128">
+    <link rel="stylesheet" href="/assets/dark.css?v=20261128">
 </head>
 <body>
 <header class="topbar">
     <a class="brand" href="/" aria-label="LTA IDWIKI beranda">
-        <img class="brand-icon" src="/assets/ltaidwiki.svg" alt="" aria-hidden="true">
+        <img class="brand-icon" src="/assets/ltaidwiki.svg" alt="" aria-hidden="true" width="40" height="40">
         <span class="brand-name">LTA IDWIKI</span>
     </a>
     <div class="topbar-right">
