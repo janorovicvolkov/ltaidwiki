@@ -5,6 +5,8 @@ declare(strict_types=1);
 use League\OAuth1\Client\Credentials\TemporaryCredentials;
 use League\OAuth1\Client\Credentials\TokenCredentials;
 
+require_once dirname(__DIR__) . '/app/functions.php';
+
 try {
     if (isset($_GET['start'])) {
         $server = oauthServer();

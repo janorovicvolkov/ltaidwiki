@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once dirname(__DIR__) . '/app/functions.php';
 $page = $_GET['page'] ?? 'cases';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 

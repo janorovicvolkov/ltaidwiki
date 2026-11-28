@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once dirname(__DIR__, 2) . '/app/functions.php';
+
 $page = 'admin';
 $user = currentUser();
 $isAdmin = $user !== null && $user['role'] === 'admin';
