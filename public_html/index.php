@@ -21,67 +21,56 @@ try {
         if ($action === 'save-case') {
             requireRole($user, ['user', 'admin']);
             $id = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT) ?: null;
-            $title = trim((string) ($_POST['title'] ?? ''));
-            $subject = trim((string) ($_POST['subject'] ?? ''));
+            $lta = trim((string) ($_POST['lta'] ?? ''));
             $summary = trim((string) ($_POST['summary'] ?? ''));
             $pattern = trim((string) ($_POST['pattern'] ?? ''));
-            $description = trim((string) ($_POST['description'] ?? ''));
             $status = (string) ($_POST['status'] ?? 'active');
             $severity = (string) ($_POST['severity'] ?? 'medium');
             $firstSeen = trim((string) ($_POST['first_seen'] ?? ''));
-            $lastSeen = trim((string) ($_POST['last_seen'] ?? ''));
-            $evidence = trim((string) ($_POST['evidence_urls'] ?? ''));
-            if ($title === '' || $subject === '' || $summary === '' || $pattern === '') {
-                throw new InvalidArgumentException('Judul, subjek, ringkasan, dan pola perilaku wajib diisi.');
+            $ipAddresses = trim((string) ($_POST['ip_addresses'] ?? ''));
+            if ($ipAddresses === '') {
+                throw new InvalidArgumentException('Alamat dan/atau rentang IP wajib diisi.');
+            }
+            if ($lta === '' || $summary === '' || $pattern === '') {
+                throw new InvalidArgumentException('Nama LTA, ringkasan, dan pola perilaku wajib diisi.');
             }
             if (!in_array($status, ['active', 'watch', 'closed'], true)
                 || !in_array($severity, ['low', 'medium', 'high'], true)) {
                 throw new InvalidArgumentException('Status atau tingkat prioritas tidak valid.');
             }
-            if (mb_strlen($title) > 180 || mb_strlen($subject) > 255) {
-                throw new InvalidArgumentException('Judul atau subjek melebihi batas panjang.');
-            }
-            foreach (preg_split('/\R/', $evidence) ?: [] as $url) {
-                if (trim($url) !== '' && filter_var(trim($url), FILTER_VALIDATE_URL) === false) {
-                    throw new InvalidArgumentException('Setiap tautan bukti harus berupa URL yang valid.');
-                }
+            if (mb_strlen($lta) > 255) {
+                throw new InvalidArgumentException('Nama LTA melebihi batas panjang.');
             }
             $firstSeen = $firstSeen === '' ? null : $firstSeen;
-            $lastSeen = $lastSeen === '' ? null : $lastSeen;
             $values = [
-                'title' => $title,
-                'subject' => $subject,
+                'lta' => $lta,
                 'summary' => $summary,
                 'pattern' => $pattern,
-                'description' => $description,
                 'status' => $status,
                 'severity' => $severity,
                 'first_seen' => $firstSeen,
-                'last_seen' => $lastSeen,
-                'evidence_urls' => $evidence,
+                'ip_addresses' => $ipAddresses,
                 'user_id' => $user['id'],
             ];
             $fieldLabels = [
-                'title' => 'Judul',
-                'subject' => 'Subjek',
+                'lta' => 'Nama LTA',
                 'summary' => 'Ringkasan',
                 'pattern' => 'Pola perilaku',
-                'description' => 'Informasi tambahan',
                 'status' => 'Status',
                 'severity' => 'Prioritas',
                 'first_seen' => 'Tanggal pertama terlihat',
-                'last_seen' => 'Tanggal terakhir terlihat',
-                'evidence_urls' => 'Tautan bukti',
+                'ip_addresses' => 'Alamat dan/atau rentang IP',
             ];
             $pdo = db();
             $pdo->beginTransaction();
             try {
                 if ($id === null) {
                     $statement = $pdo->prepare(
-                        'INSERT INTO cases (title, subject, summary, pattern, status, severity, first_seen, last_seen, description, evidence_urls, created_by, updated_by) VALUES (:title, :subject, :summary, :pattern, :status, :severity, :first_seen, :last_seen, :description, :evidence_urls, :created_by, :updated_by)'
+                        'INSERT INTO cases (lta, summary, pattern, status, severity, first_seen, ip_addresses, created_by, updated_by) VALUES (:lta, :summary, :pattern, :status, :severity, :first_seen, :ip_addresses, :created_by, :updated_by)'
                     );
                     $insertValues = $values;
                     unset($insertValues['user_id']);
+                    $insertValues['ip_addresses'] = '';
                     $insertValues['created_by'] = $user['id'];
                     $insertValues['updated_by'] = $user['id'];
                     $statement->execute($insertValues);
@@ -106,7 +95,7 @@ try {
                     $updateValues = $values;
                     $updateValues['id'] = $id;
                     $statement = $pdo->prepare(
-                        'UPDATE cases SET title = :title, subject = :subject, summary = :summary, pattern = :pattern, status = :status, severity = :severity, first_seen = :first_seen, last_seen = :last_seen, description = :description, evidence_urls = :evidence_urls, updated_by = :user_id WHERE id = :id'
+                        'UPDATE cases SET lta = :lta, summary = :summary, pattern = :pattern, status = :status, severity = :severity, first_seen = :first_seen, updated_by = :user_id WHERE id = :id'
                     );
                     $statement->execute($updateValues);
                     $caseId = $id;
@@ -197,21 +186,19 @@ try {
         $where = [];
         $parameters = [];
         if ($search !== '') {
-            $where[] = '(title LIKE :search_title OR subject LIKE :search_subject OR summary LIKE :search_summary OR pattern LIKE :search_pattern OR description LIKE :search_description)';
+            $where[] = '(lta LIKE :search_lta OR summary LIKE :search_summary OR pattern LIKE :search_pattern)';
             $term = '%' . $search . '%';
             $parameters += [
-                'search_title' => $term,
-                'search_subject' => $term,
+                'search_lta' => $term,
                 'search_summary' => $term,
                 'search_pattern' => $term,
-                'search_description' => $term,
             ];
         }
         if (in_array($statusFilter, ['active', 'watch', 'closed'], true)) {
             $where[] = 'status = :status';
             $parameters['status'] = $statusFilter;
         }
-        $sql = 'SELECT id, title, subject, summary, status, severity, first_seen, last_seen, updated_at FROM cases';
+        $sql = 'SELECT id, lta, summary, status, severity, first_seen, updated_at FROM cases';
         if ($where !== []) {
             $sql .= ' WHERE ' . implode(' AND ', $where);
         }
@@ -224,7 +211,7 @@ try {
         );
         $stats = $statsStatement->fetch() ?: ['total' => 0, 'active' => 0, 'watch' => 0, 'closed' => 0];
         $activityStatement = db()->query(
-            'SELECT activity.id, activity.case_id, activity.action, activity.changed_fields, activity.created_at, cases.title, users.username FROM case_activity AS activity INNER JOIN cases ON cases.id = activity.case_id INNER JOIN users ON users.id = activity.user_id ORDER BY activity.created_at DESC, activity.id DESC LIMIT 8'
+            'SELECT activity.id, activity.case_id, activity.action, activity.changed_fields, activity.created_at, cases.lta AS title, users.username FROM case_activity AS activity INNER JOIN cases ON cases.id = activity.case_id INNER JOIN users ON users.id = activity.user_id ORDER BY activity.created_at DESC, activity.id DESC LIMIT 8'
         );
         $recentActivity = $activityStatement->fetchAll();
     }

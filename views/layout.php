@@ -133,7 +133,7 @@ function formattedDate(?string $date): string
                             <label class="full-width">Pola perilaku<textarea name="pattern" rows="4" required><?= h((string) $formCase['pattern']) ?></textarea></label>
                             <label class="full-width">Alamat dan/atau rentang IP<textarea name="ip_addresses" rows="3"><?= h((string) $formCase['ip_addresses']) ?></textarea></label>
                             <label>Status<select name="status"><?php foreach ($statusLabels as $key => $label): ?><option value="<?= h($key) ?>" <?= $formCase['status'] === $key ? 'selected' : '' ?>><?= h($label) ?></option><?php endforeach; ?></select></label><label>Prioritas<select name="severity"><?php foreach ($severityLabels as $key => $label): ?><option value="<?= h($key) ?>" <?= $formCase['severity'] === $key ? 'selected' : '' ?>><?= h($label) ?></option><?php endforeach; ?></select></label>
-                            <label>Pertama kali tercatat<input type="date" name="first_seen" value="<?= h((string) ($formCase['first_seen'] ?? '')) ?>"></label><label>Terakhir terlihat<input type="date" name="last_seen" value="<?= h((string) ($formCase['last_seen'] ?? '')) ?>"></label>
+                            <label class="full-width">Pertama kali tercatat<input type="date" name="first_seen" value="<?= h((string) ($formCase['first_seen'] ?? '')) ?>"></label>
                         </div>
                         <div class="form-caution">
                             <span>!</span>
@@ -173,7 +173,7 @@ function formattedDate(?string $date): string
                             <strong><?= h($selectedCase['updated_by_username']) ?></strong>
                         </div>
                     </div>
-                    <div class="detail-columns"><article><p class="eyebrow">RINGKASAN</p><p class="prose"><?= nl2br(h($selectedCase['summary'])) ?></p><p class="eyebrow">POLA PERILAKU</p><p class="prose"><?= nl2br(h($selectedCase['pattern'])) ?></p><?php if (trim((string) ($selectedCase['description'] ?? '')) !== ''): ?><p class="eyebrow">INFORMASI TAMBAHAN</p><p class="prose"><?= nl2br(h($selectedCase['description'])) ?></p><?php endif; ?></article><aside class="evidence-panel"><p class="eyebrow">TAUTAN BUKTI</p><?php $links = preg_split('/\R/', $selectedCase['evidence_urls']) ?: []; $links = array_values(array_filter(array_map('trim', $links))); ?><?php if ($links === []): ?><p class="muted">Belum ada tautan bukti.</p><?php else: ?><ol><?php foreach ($links as $link): ?><li><a href="<?= h($link) ?>" target="_blank" rel="noopener noreferrer"><?= h(parse_url($link, PHP_URL_HOST) ?: $link) ?> <span aria-hidden="true">↗</span></a></li><?php endforeach; ?></ol><?php endif; ?></aside></div>
+                    <div class="detail-columns"><article><p class="eyebrow">RINGKASAN</p><p class="prose"><?= nl2br(h($selectedCase['summary'])) ?></p><p class="eyebrow">POLA PERILAKU</p><p class="prose"><?= nl2br(h($selectedCase['pattern'])) ?></p></article></div>
                 </section>
             <?php else: ?>
                 <section class="stats-row">
@@ -207,7 +207,7 @@ function formattedDate(?string $date): string
                         <form class="filter-bar" method="get" action="/">
                             <label class="search-field">
                                 <span aria-hidden="true">⌕</span>
-                                <input type="search" name="q" placeholder="Cari nama LTA atau pola..." value="<?= h($searchValue) ?>" aria-label="Cari catatan LTA">
+                                <input type="search" name="q" placeholder="Cari nama LTA, ringkasan, atau pola..." value="<?= h($searchValue) ?>" aria-label="Cari catatan LTA">
                             </label>
                             <label class="filter-select">
                                 <span>Status</span>
@@ -232,7 +232,7 @@ function formattedDate(?string $date): string
                         <?php else: ?>
                             <div class="case-list">
                                 <?php foreach ($cases as $case): ?>
-                                    <a class="case-row" href="<?= h(route(['id' => $case['id']])) ?>"><div class="case-main"><div class="case-tags"><span class="status-pill status-<?= h($case['status']) ?>"><?= h($statusLabels[$case['status']] ?? $case['status']) ?></span><span class="priority priority-<?= h($case['severity']) ?>"><?= h($severityLabels[$case['severity']] ?? $case['severity']) ?></span></div><h3><?= h($case['title']) ?></h3><p><?= h($case['subject']) ?> <span class="separator">/</span> <?= h(mb_strimwidth($case['summary'], 0, 130, '…')) ?></p></div><div class="case-date"><span>PEMBARUAN</span><strong><?= h(formattedDate($case['updated_at'])) ?></strong></div><span class="case-arrow" aria-hidden="true">↗</span></a>
+                                    <a class="case-row" href="<?= h(route(['id' => $case['id']])) ?>"><div class="case-main"><div class="case-tags"><span class="status-pill status-<?= h($case['status']) ?>"><?= h($statusLabels[$case['status']] ?? $case['status']) ?></span><span class="priority priority-<?= h($case['severity']) ?>"><?= h($severityLabels[$case['severity']] ?? $case['severity']) ?></span></div><h3><?= h($case['lta']) ?></h3><p><?= h(mb_strimwidth($case['summary'], 0, 150, '…')) ?></p></div><div class="case-date"><span>PEMBARUAN</span><strong><?= h(formattedDate($case['updated_at'])) ?></strong></div><span class="case-arrow" aria-hidden="true">↗</span></a>
                                 <?php endforeach; ?>
                             </div>
                         <?php endif; ?>
