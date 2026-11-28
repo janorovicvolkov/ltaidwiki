@@ -26,7 +26,7 @@ The database starts empty. Add only reviewed, relevant, publicly verifiable evid
    mysql -u root -p ltaidwiki < database/schema.sql
    ```
 
-3. Copy `.env.example` to `.env`. Set the database credentials, OAuth consumer key and secret, and the callback URL. The callback URL must exactly match the one registered with Wikimedia. Set `ADMIN_WIKI_USERNAMES` to a comma-separated list of trusted Wikimedia usernames; these accounts receive administrator access on sign-in.
+3. Copy `.env.example` to `.env`. Set the database credentials, OAuth consumer key and secret, and the callback URL. The callback URL must exactly match the one registered with Wikimedia.
 
 4. Start the local PHP server:
 
@@ -54,7 +54,7 @@ The application requests temporary credentials, redirects the user to Wikimedia 
 - On the first successful Wikimedia OAuth callback, the app automatically stores the stable Wikimedia user ID and current username in `users`; no pre-seeded username row is needed just to sign in.
 - Newly registered users have the `pending` role and cannot edit.
 - Users and administrators can create and update cases.
-- Administrators can promote or demote users. Configure the initial administrator list in `ADMIN_WIKI_USERNAMES`.
+- Administrators can promote or demote users. Account roles are stored in the database and are not changed during OAuth login; set the initial administrator role directly in the `users` table.
 
 The app is intended for deployment behind HTTPS. Restrict database credentials to this application's database, back up the database, and review access and retention practices before using real moderation data.
 

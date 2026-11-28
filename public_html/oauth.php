@@ -60,7 +60,6 @@ try {
         $existing = $pdo->prepare('SELECT id, log FROM users WHERE wiki_user_id = :wiki_id FOR UPDATE');
         $existing->execute(['wiki_id' => $wikiId]);
         $account = $existing->fetch();
-        $isAdmin = in_array(mb_strtolower($username), adminUsernames(), true);
         $loginEvent = [
             'event' => 'login',
             'at' => gmdate(DATE_ATOM),
@@ -68,14 +67,13 @@ try {
         ];
 
         if ($account === false) {
-            $role = $isAdmin ? 'admin' : 'pending';
             $insert = $pdo->prepare(
                 'INSERT INTO users (wiki_user_id, username, role, log) VALUES (:wiki_id, :username, :role, :log)'
             );
             $insert->execute([
                 'wiki_id' => $wikiId,
                 'username' => $username,
-                'role' => $role,
+                'role' => 'pending',
                 'log' => json_encode([$loginEvent], JSON_THROW_ON_ERROR),
             ]);
             $userId = (int) $pdo->lastInsertId();
@@ -87,11 +85,10 @@ try {
             $log[] = $loginEvent;
 
             $update = $pdo->prepare(
-                'UPDATE users SET username = :username, last_login = CURRENT_TIMESTAMP, role = CASE WHEN :is_admin = 1 THEN \'admin\' ELSE role END, log = :log WHERE id = :id'
+                'UPDATE users SET username = :username, last_login = CURRENT_TIMESTAMP, log = :log WHERE id = :id'
             );
             $update->execute([
                 'username' => $username,
-                'is_admin' => $isAdmin ? 1 : 0,
                 'log' => json_encode($log, JSON_THROW_ON_ERROR),
                 'id' => $account['id'],
             ]);
