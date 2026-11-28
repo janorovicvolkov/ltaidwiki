@@ -89,6 +89,16 @@ function formattedDate(?string $date): string
             </div>
             <div class="entry-notice"><strong><big>𝐢</big></strong> <p>Akun baru akan mendapatkan akses setelah autentikasi. Akses diberikan oleh administrator jika akun tersebut memiliki hak Pembaca IP akun sementara dan/atau lebih.</p><span class="entry-notice-label">CATATAN</span></div>
         </section>
+    <?php elseif (($user['role'] ?? '') === 'pending'): ?>
+        <section class="pending-page">
+            <p class="eyebrow"><span class="eyebrow-rule"></span>AKSES AKUN · IDWIKI</p>
+            <div class="pending-status-mark" aria-hidden="true"><span></span></div>
+            <span class="role-pill role-pending">HAK AKSES TERBATASI</span>
+            <h1>Akun sedang <span>ditinjau</span></h1>
+            <p class="pending-copy">Hai <?= h($user['username']) ?>! Autentikasi akun Wikimedia berhasil, tetapi akses ke arsip LTA belum diberikan oleh administrator.</p>
+            <div class="pending-divider"></div>
+            <p class="pending-footnote">Status akun: <strong>Hak akses terbatasi</strong></p>
+        </section>
     <?php else: ?>
         <section class="page-heading">
             <div>

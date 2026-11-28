@@ -6,6 +6,11 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 try {
     $user = currentUser();
+    $isPending = $user !== null && $user['role'] === 'pending';
+    $hasCaseAccess = $user !== null && in_array($user['role'], ['user', 'admin'], true);
+    if ($isPending) {
+        $page = 'pending';
+    }
     if ($method === 'POST') {
         if ($user === null) {
             http_response_code(401);
@@ -177,7 +182,7 @@ try {
         }
         throw new InvalidArgumentException('Aksi tidak dikenali.');
     }
-    if ($user === null) {
+    if (!$hasCaseAccess) {
         $cases = [];
         $stats = ['total' => 0, 'active' => 0, 'watch' => 0, 'closed' => 0];
     } else {
@@ -217,14 +222,14 @@ try {
     }
     $selectedCase = null;
     $editingCase = null;
-    if ($user !== null && isset($_GET['id'])) {
+    if ($hasCaseAccess && isset($_GET['id'])) {
         $statement = db()->prepare(
             'SELECT cases.*, user.username AS updated_by_username FROM cases INNER JOIN users AS user ON user.id = cases.updated_by WHERE cases.id = :id'
         );
         $statement->execute(['id' => filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT)]);
         $selectedCase = $statement->fetch() ?: null;
     }
-    if ($user !== null && isset($_GET['edit'])) {
+    if ($hasCaseAccess && isset($_GET['edit'])) {
         requireRole($user, ['user', 'admin']);
         $statement = db()->prepare('SELECT * FROM cases WHERE id = :id');
         $statement->execute(['id' => filter_input(INPUT_GET, 'edit', FILTER_VALIDATE_INT)]);
@@ -246,6 +251,7 @@ try {
     $recentActivity = $recentActivity ?? [];
     $isUser = $isUser ?? false;
     $isAdmin = $isAdmin ?? false;
+    $isPending = $isPending ?? ($user !== null && ($user['role'] ?? '') === 'pending');
     $flashMessage = $flashMessage ?? null;
     $searchValue = $searchValue ?? '';
 }
