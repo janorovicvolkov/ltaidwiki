@@ -6,6 +6,13 @@ $statusLabels = ['active' => 'Aktif', 'watch' => 'Dipantau', 'closed' => 'Ditutu
 $severityLabels = ['low' => 'Rendah', 'medium' => 'Sedang', 'high' => 'Tinggi'];
 $roleLabels = ['pending' => 'Menunggu', 'user' => 'Pengguna', 'admin' => 'Administrator'];
 
+if (!function_exists('h')) {
+    function h(string $value): string
+    {
+        return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+}
+
 function formattedDate(?string $date): string
 {
     if ($date === null || $date === '') {
