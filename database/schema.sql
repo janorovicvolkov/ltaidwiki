@@ -26,8 +26,8 @@ CREATE TABLE IF NOT EXISTS cases (
     CONSTRAINT cases_created_by_fk FOREIGN KEY (created_by) REFERENCES users (id),
     CONSTRAINT cases_updated_by_fk FOREIGN KEY (updated_by) REFERENCES users (id),
     INDEX cases_status_updated_idx (status, updated_at),
-    INDEX cases_subject_idx (subject),
-    FULLTEXT INDEX cases_search_idx (title, subject, summary, pattern)
+    INDEX cases_subject_idx (lta),
+    FULLTEXT INDEX cases_search_idx (lta, summary, pattern)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS case_activity (
