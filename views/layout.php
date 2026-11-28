@@ -98,7 +98,7 @@ function formattedDate(?string $date): string
         </section>
     <?php elseif (($user['role'] ?? '') === 'pending'): ?>
         <section class="pending-page">
-            <p class="eyebrow"><span class="eyebrow-rule"></span>AKSES AKUN · IDWIKI</p>
+            <p class="eyebrow"><span class="eyebrow-rule"></span>PUSAT DATA LTA · IDWIKI</p>
             <div class="pending-status-mark" aria-hidden="true"><span></span></div>
             <span class="role-pill role-pending">HAK AKSES TERBATASI</span>
             <h1>Akun sedang <span>ditinjau</span></h1>
@@ -109,7 +109,7 @@ function formattedDate(?string $date): string
     <?php else: ?>
         <section class="page-heading">
             <div>
-                <p class="eyebrow"><span class="eyebrow-rule"></span>ARSIP KOMUNITAS · IDWIKI</p>
+                <p class="eyebrow"><span class="eyebrow-rule"></span>PUSAT DATA LTA · IDWIKI</p>
                 <?php if ($page === 'admin'): ?>
                     <h1>Panel <span>Admin</span></h1>
                     <p class="page-subtitle">Kelola akses dan peran pengguna.</p>
@@ -278,10 +278,10 @@ function formattedDate(?string $date): string
                                 <?php endforeach; ?>
                             </ol>
                         <?php endif; ?>
-                    <p class="activity-note">Riwayat mencatat nama user dan kolom yang berubah. Nilai lama tidak disalin ke panel aktivitas.</p>
+                    <p class="activity-note">Riwayat mencatat nama pengguna dan kolom yang berubah. Nilai lama tidak disalin ke panel aktivitas.</p>
                 </aside>
             </div>
-            <p class="content-caution"><span>i</span> Informasi disusun untuk keperluan moderasi komunitas. Verifikasi setiap bukti dan jangan memuat informasi pribadi.</p>
+            <p class="content-caution"><span>i</span> Informasi disusun untuk keperluan moderasi komunitas. Verifikasi setiap bukti dan jangan memuat informasi yang tidak relevan.</p>
         <?php endif; ?>
     <?php endif; ?>
 </main>
