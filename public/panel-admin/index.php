@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+require dirname(__DIR__, 2) . '/app/bootstrap.php';
+
+$page = 'admin';
+$user = currentUser();
+$isAdmin = $user !== null && $user['role'] === 'admin';
+$isUser = $user !== null && in_array($user['role'], ['user', 'admin'], true);
+$cases = [];
+$stats = ['total' => 0, 'active' => 0, 'watch' => 0, 'closed' => 0];
+$selectedCase = null;
+$editingCase = null;
+$recentActivity = [];
+$searchValue = '';
+$errorMessage = null;
+$flashMessage = takeFlash();
+
+try {
+	if ($user === null) {
+		http_response_code(401);
+		throw new RuntimeException('Silakan masuk dengan akun administrator.');
+	}
+
+	requireRole($user, ['admin']);
+	$users = db()->query(
+		'SELECT id, username, role, created_at, last_login FROM users ORDER BY role, username'
+	)->fetchAll();
+} catch (Throwable $exception) {
+	if (http_response_code() < 400) {
+		http_response_code(403);
+	}
+	$errorMessage = $exception->getMessage();
+	$users = [];
+}
+
+require dirname(__DIR__, 2) . '/views/layout.php';

@@ -1,0 +1,272 @@
+<?php
+
+declare(strict_types=1);
+
+$statusLabels = ['active' => 'Aktif', 'watch' => 'Dipantau', 'closed' => 'Ditutup'];
+$severityLabels = ['low' => 'Rendah', 'medium' => 'Sedang', 'high' => 'Tinggi'];
+$roleLabels = ['pending' => 'Menunggu', 'user' => 'Pengguna', 'admin' => 'Administrator'];
+
+function formattedDate(?string $date): string
+{
+    if ($date === null || $date === '') {
+        return 'Belum dicatat';
+    }
+
+    return date('d M Y', strtotime($date));
+}
+?>
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f7f3">
+    <title>LTA IDWIKI</title>
+    <link rel="stylesheet" href="/assets/app.css">
+    <link rel="stylesheet" href="/assets/dark.css">
+</head>
+<body>
+<header class="topbar">
+    <a class="brand" href="/" aria-label="LTA IDWIKI beranda">
+        <span class="brand-mark">L<span>T</span></span>
+        <span class="brand-name">LTA IDWIKI</span>
+    </a>
+    <div class="topbar-right">
+        <span class="privacy-note"><span class="privacy-dot"></span>Pusat Data LTA Wikipedia Bahasa Indonesia</span>
+        <?php if ($user !== null): ?>
+            <?php if (($user['role'] ?? '') === 'admin'): ?>
+                <a class="top-link" href="/panel-admin/">Panel Admin</a>
+            <?php endif; ?>
+            <span class="user-chip"><span class="avatar"><?= h(mb_strtoupper(mb_substr($user['username'], 0, 1))) ?></span><?= h($user['username']) ?></span>
+            <form method="post" action="/" class="inline-form">
+                <input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>">
+                <input type="hidden" name="action" value="logout">
+                <button class="quiet-button" type="submit">Keluar Log</button>
+            </form>
+        <?php else: ?>
+            <a class="button button-dark button-small" href="/oauth.php?start=1">Masuk dengan akun Wikimedia <span aria-hidden="true">↗</span></a>
+        <?php endif; ?>
+    </div>
+</header>
+
+<main>
+    <?php if (isset($errorMessage)): ?>
+        <div class="notice notice-error" role="alert"><?= h($errorMessage) ?></div>
+    <?php endif; ?>
+    <?php if ($flashMessage !== null): ?>
+        <div class="notice notice-<?= h($flashMessage['kind'] ?? 'success') ?>" role="status"><?= h($flashMessage['message'] ?? '') ?></div>
+    <?php endif; ?>
+    <?php if ($user === null): ?>
+        <section class="entry-page">
+            <div class="entry-heading">
+                <p class="eyebrow"><span class="eyebrow-rule"></span>PUSAT DATA LTA · IDWIKI</p>
+                <h1>Arsip LTA <span>Wikipedia</span></h1>
+                <p>Dokumentasi kasus Penyalahguna Jangka Panjang, dikelola komunitas dengan catatan perubahan yang dapat ditinjau.</p>
+            </div>
+            <div class="entry-grid">
+                <article class="entry-card entry-login">
+                    <div class="entry-card-top"><span class="entry-number">01</span><span class="entry-mark" aria-hidden="true">↗</span></div>
+                    <p class="eyebrow">AKUN WIKIMEDIA</p>
+                    <h2>Masuk ke arsip</h2>
+                    <p>Gunakan akun Wikimedia untuk membuka direktori kasus dan aktivitas pengguna.</p>
+                    <a class="button button-dark" href="/oauth.php?start=1">Masuk dengan akun Wikimedia <span aria-hidden="true">↗</span></a>
+                </article>
+                <article class="entry-card">
+                    <div class="entry-card-top"><span class="entry-number">02</span><span class="entry-symbol" aria-hidden="true">⌕</span></div>
+                    <p class="eyebrow">DIREKTORI</p>
+                    <h2>Cari catatan LTA</h2>
+                    <p>Telusuri nama, subjek, dan pola perilaku setelah masuk.</p>
+                    <span class="entry-foot">AKSES TERAUTENTIKASI</span>
+                </article>
+                <article class="entry-card">
+                    <div class="entry-card-top"><span class="entry-number">03</span><span class="entry-symbol" aria-hidden="true">↻</span></div>
+                    <p class="eyebrow">JEJAK PERUBAHAN</p>
+                    <h2>Riwayat terjaga</h2>
+                    <p>Setiap pembaruan mencatat pengguna, waktu, dan kolom yang berubah.</p>
+                    <span class="entry-foot">AKSES TERBATAS</span>
+                </article>
+            </div>
+            <div class="entry-notice"><strong><big>𝐢</big></strong> <p>Akun baru akan mendapatkan akses setelah autentikasi. Akses diberikan oleh administrator jika akun tersebut memiliki hak Pembaca IP akun sementara dan/atau lebih.</p><span class="entry-notice-label">CATATAN</span></div>
+        </section>
+    <?php else: ?>
+        <section class="page-heading">
+            <div>
+                <p class="eyebrow"><span class="eyebrow-rule"></span>ARSIP KOMUNITAS · IDWIKI</p>
+                <?php if ($page === 'admin'): ?>
+                    <h1>Panel <span>Admin</span></h1>
+                    <p class="page-subtitle">Kelola akses dan peran pengguna.</p>
+                <?php else: ?>
+                    <h1>Basis Data <span>LTA</span></h1>
+                    <p class="page-subtitle">Dokumentasi pola gangguan jangka panjang berbasis bukti.</p>
+                <?php endif; ?>
+            </div>
+            <?php if ($page !== 'admin' && ($isUser || $isAdmin)): ?>
+                <a class="button button-dark" href="<?= h(route(['page' => 'new'])) ?>"><span aria-hidden="true">＋</span> Catat kasus</a>
+            <?php endif; ?>
+        </section>
+        <?php if ($page === 'admin' && ($user['role'] ?? '') === 'admin'): ?>
+            <section class="panel-section user-management">
+                <div class="section-heading"><div><p class="eyebrow">AKSES</p><h2>Kelola pengguna</h2></div><span class="result-count"><?= count($users) ?> akun</span></div>
+                <div class="table-wrap"><table><thead><tr><th>Pengguna</th><th>Peran</th><th>Bergabung</th><th>Masuk terakhir</th><th>Ubah peran</th></tr></thead><tbody>
+                <?php foreach ($users as $account): ?>
+                    <tr><td class="account-name"><?= h($account['username']) ?></td><td><span class="role-pill role-<?= h($account['role']) ?>"><?= h($roleLabels[$account['role']] ?? $account['role']) ?></span></td><td><?= h(formattedDate($account['created_at'])) ?></td><td><?= h(formattedDate($account['last_login'])) ?></td><td><form method="post" action="/" class="role-form"><input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>"><input type="hidden" name="action" value="set-role"><input type="hidden" name="user_id" value="<?= (int) $account['id'] ?>"><select name="role" aria-label="Peran untuk <?= h($account['username']) ?>"><?php foreach ($roleLabels as $key => $label): ?><option value="<?= h($key) ?>" <?= $account['role'] === $key ? 'selected' : '' ?>><?= h($label) ?></option><?php endforeach; ?></select><button class="icon-button" type="submit" aria-label="Simpan peran">↗</button></form></td></tr>
+                <?php endforeach; ?>
+                </tbody></table></div>
+            </section>
+        <?php elseif ($page === 'new' || $editingCase !== null): ?>
+            <?php if ($isUser || $isAdmin): ?>
+                <?php $formCase = $editingCase ?? ['id' => '', 'lta' => '', 'summary' => '', 'pattern' => '', 'status' => 'active', 'severity' => 'medium', 'first_seen' => '', 'ip_addresses' => '']; ?>
+                <section class="form-section">
+                    <div class="section-heading">
+                        <div>
+                            <p class="eyebrow">DOKUMENTASI</p>
+                            <h2><?= $editingCase !== null ? 'Perbarui catatan' : 'Catat kasus baru' ?></h2>
+                        </div>
+                        <a class="text-link" href="/">← Kembali</a>
+                    </div>
+                    <form method="post" action="/" class="case-form">
+                        <input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>"><input type="hidden" name="action" value="save-case"><input type="hidden" name="id" value="<?= h((string) $formCase['id']) ?>">
+                        <div class="form-grid">
+                            <label>Nama LTA<input name="lta" maxlength="255" required value="<?= h((string) $formCase['lta']) ?>"></label>
+                            <label class="full-width">Ringkasan subjek<textarea name="summary" rows="4" required><?= h((string) $formCase['summary']) ?></textarea></label>
+                            <label class="full-width">Pola perilaku<textarea name="pattern" rows="4" required><?= h((string) $formCase['pattern']) ?></textarea></label>
+                            <label class="full-width">Alamat dan/atau rentang IP<textarea name="ip_addresses" rows="3"><?= h((string) $formCase['ip_addresses']) ?></textarea></label>
+                            <label>Status<select name="status"><?php foreach ($statusLabels as $key => $label): ?><option value="<?= h($key) ?>" <?= $formCase['status'] === $key ? 'selected' : '' ?>><?= h($label) ?></option><?php endforeach; ?></select></label><label>Prioritas<select name="severity"><?php foreach ($severityLabels as $key => $label): ?><option value="<?= h($key) ?>" <?= $formCase['severity'] === $key ? 'selected' : '' ?>><?= h($label) ?></option><?php endforeach; ?></select></label>
+                            <label>Pertama kali tercatat<input type="date" name="first_seen" value="<?= h((string) ($formCase['first_seen'] ?? '')) ?>"></label><label>Terakhir terlihat<input type="date" name="last_seen" value="<?= h((string) ($formCase['last_seen'] ?? '')) ?>"></label>
+                        </div>
+                        <div class="form-caution">
+                            <span>!</span>
+                            <p>Gunakan bukti publik yang relevan. Hindari memuat spekulasi atau klaim yang tidak dapat diverifikasi buktinya.</p>
+                        </div>
+                        <button class="button button-dark" type="submit">Simpan <span aria-hidden="true">↗</span></button>
+                    </form>
+                </section>
+            <?php endif; ?>
+            <?php elseif ($selectedCase !== null): ?>
+                <section class="detail-section">
+                    <a class="text-link" href="/">← Kembali</a>
+                    <div class="detail-header">
+                        <div>
+                            <div class="case-tags">
+                                <span class="status-pill status-<?= h($selectedCase['status']) ?>"><?= h($statusLabels[$selectedCase['status']] ?? $selectedCase['status']) ?></span>
+                                <span class="priority priority-<?= h($selectedCase['severity']) ?>">Prioritas <?= h($severityLabels[$selectedCase['severity']] ?? $selectedCase['severity']) ?></span>
+                            </div>
+                            <h2><?= h($selectedCase['lta']) ?></h2>
+                            <p class="detail-subject">LTA Tercatat <strong><?= h($selectedCase['lta']) ?></strong></p>
+                        </div>
+                        <?php if ($isUser || $isAdmin): ?>
+                            <a class="button button-outline" href="<?= h(route(['edit' => $selectedCase['id']])) ?>">Ubah catatan ↗</a>
+                        <?php endif; ?>
+                    </div>
+                    <div class="detail-meta">
+                        <div>
+                            <span>PERTAMA TERLIHAT</span>
+                            <strong><?= h(formattedDate($selectedCase['first_seen'])) ?></strong>
+                        </div>
+                        <div>
+                            <span>DIPERBARUI</span>
+                            <strong><?= h(formattedDate($selectedCase['updated_at'])) ?></strong>
+                        </div>
+                        <div>
+                            <span>DIPERBARUI OLEH</span>
+                            <strong><?= h($selectedCase['updated_by_username']) ?></strong>
+                        </div>
+                    </div>
+                    <div class="detail-columns"><article><p class="eyebrow">RINGKASAN</p><p class="prose"><?= nl2br(h($selectedCase['summary'])) ?></p><p class="eyebrow">POLA PERILAKU</p><p class="prose"><?= nl2br(h($selectedCase['pattern'])) ?></p><?php if (trim((string) ($selectedCase['description'] ?? '')) !== ''): ?><p class="eyebrow">INFORMASI TAMBAHAN</p><p class="prose"><?= nl2br(h($selectedCase['description'])) ?></p><?php endif; ?></article><aside class="evidence-panel"><p class="eyebrow">TAUTAN BUKTI</p><?php $links = preg_split('/\R/', $selectedCase['evidence_urls']) ?: []; $links = array_values(array_filter(array_map('trim', $links))); ?><?php if ($links === []): ?><p class="muted">Belum ada tautan bukti.</p><?php else: ?><ol><?php foreach ($links as $link): ?><li><a href="<?= h($link) ?>" target="_blank" rel="noopener noreferrer"><?= h(parse_url($link, PHP_URL_HOST) ?: $link) ?> <span aria-hidden="true">↗</span></a></li><?php endforeach; ?></ol><?php endif; ?></aside></div>
+                </section>
+            <?php else: ?>
+                <section class="stats-row">
+                    <div class="stat-item">
+                        <span class="stat-number"><?= (int) ($stats['total'] ?? 0) ?></span>
+                        <span class="stat-label">TOTAL CATATAN</span></div>
+                        <div class="stat-item">
+                            <span class="stat-number stat-active"><?= (int) ($stats['active'] ?? 0) ?></span>
+                            <span class="stat-label">AKTIF</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-number stat-watch"><?= (int) ($stats['watch'] ?? 0) ?></span>
+                            <span class="stat-label">DIPANTAU</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-number stat-closed"><?= (int) ($stats['closed'] ?? 0) ?></span>
+                            <span class="stat-label">DITUTUP</span>
+                        </div>
+                    </div>
+                    <div class="stats-note">Maks. 100 hasil terbaru</div>
+                </section>
+                <div class="dashboard-grid">
+                    <section class="panel-section directory-panel">
+                        <div class="section-heading">
+                            <div>
+                                <p class="eyebrow">DIREKTORI</p>
+                                <h2>Temukan catatan LTA</h2>
+                            </div>
+                            <span class="result-count"><?= count($cases) ?> hasil</span>
+                        </div>
+                        <form class="filter-bar" method="get" action="/">
+                            <label class="search-field">
+                                <span aria-hidden="true">⌕</span>
+                                <input type="search" name="q" placeholder="Cari nama LTA atau pola..." value="<?= h($searchValue) ?>" aria-label="Cari catatan LTA">
+                            </label>
+                            <label class="filter-select">
+                                <span>Status</span>
+                                <select name="status" aria-label="Filter status">
+                                    <option value="">Semua</option>
+                                    <?php foreach ($statusLabels as $key => $label): ?>
+                                        <option value="<?= h($key) ?>" <?= ($_GET['status'] ?? '') === $key ? 'selected' : '' ?>><?= h($label) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </label>
+                            <button class="button button-dark filter-submit" type="submit">Cari LTA <span aria-hidden="true">↗</span></button>
+                        </form>
+                        <?php if ($cases === []): ?>
+                            <div class="empty-state">
+                                <span class="empty-icon">○</span>
+                                <h3><?= $searchValue !== '' || !empty($_GET['status']) ? 'Tidak ada catatan yang cocok' : 'Arsip masih kosong' ?></h3>
+                                <p><?= $searchValue !== '' || !empty($_GET['status']) ? 'Coba ubah kata pencarian atau filter.' : ($isUser ? 'Tambahkan catatan pertama dengan bukti yang dapat diverifikasi.' : 'Belum ada catatan yang dipublikasikan oleh user.') ?></p>
+                                <?php if (($isUser || $isAdmin) && $searchValue === '' && empty($_GET['status'])): ?>
+                                    <a class="text-link" href="<?= h(route(['page' => 'new'])) ?>">Catat kasus pertama →</a>
+                                <?php endif; ?>
+                            </div>
+                        <?php else: ?>
+                            <div class="case-list">
+                                <?php foreach ($cases as $case): ?>
+                                    <a class="case-row" href="<?= h(route(['id' => $case['id']])) ?>"><div class="case-main"><div class="case-tags"><span class="status-pill status-<?= h($case['status']) ?>"><?= h($statusLabels[$case['status']] ?? $case['status']) ?></span><span class="priority priority-<?= h($case['severity']) ?>"><?= h($severityLabels[$case['severity']] ?? $case['severity']) ?></span></div><h3><?= h($case['title']) ?></h3><p><?= h($case['subject']) ?> <span class="separator">/</span> <?= h(mb_strimwidth($case['summary'], 0, 130, '…')) ?></p></div><div class="case-date"><span>PEMBARUAN</span><strong><?= h(formattedDate($case['updated_at'])) ?></strong></div><span class="case-arrow" aria-hidden="true">↗</span></a>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+                    </section>
+                    <aside class="activity-panel" aria-labelledby="activity-heading">
+                        <div class="section-heading">
+                            <div>
+                                <p class="eyebrow">JEJAK PERUBAHAN</p>
+                                <h2 id="activity-heading">Aktivitas terbaru</h2>
+                            </div>
+                            <span class="activity-live"><span></span> TERBARU</span>
+                        </div>
+                        <?php if ($recentActivity === []): ?>
+                            <div class="activity-empty">Belum ada aktivitas. Perubahan catatan akan muncul di sini.</div>
+                        <?php else: ?><ol class="activity-list">
+                                <?php foreach ($recentActivity as $activity): ?>
+                                    <?php $changedFields = json_decode($activity['changed_fields'], true); $changeText = $activity['action'] === 'created' ? 'membuat catatan' : 'mengubah ' . implode(', ', is_array($changedFields) ? $changedFields : []); ?>
+                                    <li class="activity-item">
+                                        <span class="activity-marker" aria-hidden="true"></span>
+                                        <div class="activity-copy">
+                                            <a class="activity-case" href="<?= h(route(['id' => $activity['case_id']])) ?>"><?= h($activity['title']) ?></a>
+                                            <p><strong><?= h($activity['username']) ?></strong> <?= h($changeText) ?></p>
+                                            <time datetime="<?= h(date(DATE_ATOM, strtotime($activity['created_at']))) ?>"><?= h(date('d M Y · H:i', strtotime($activity['created_at']))) ?></time>
+                                        </div>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ol>
+                        <?php endif; ?>
+                    <p class="activity-note">Riwayat mencatat nama user dan kolom yang berubah. Nilai lama tidak disalin ke panel aktivitas.</p>
+                </aside>
+            </div>
+            <p class="content-caution"><span>i</span> Informasi disusun untuk keperluan moderasi komunitas. Verifikasi setiap bukti dan jangan memuat informasi pribadi.</p>
+        <?php endif; ?>
+    <?php endif; ?>
+</main>
+<footer class="site-footer"><a class="footer-brand" href="/">LTA IDWIKI</a><span><strong><big>©</big></strong> Komunitas Wikipedia Bahasa Indonesia <?php echo date("Y"); ?></span><span class="footer-status">Dikelola oleh Satuan Penangkal Vandalisme WBI <strong><big>⚙</big></strong></span></footer>
+</body>
+</html>
