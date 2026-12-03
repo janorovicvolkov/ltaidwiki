@@ -1,74 +1,117 @@
 # LTAid Wiki
 
-A private, Indonesian-language case directory for documenting long-term abuse patterns affecting Indonesian Wikipedia. Every visitor must sign in with a Wikimedia account, and only usernames added by an administrator can access the application. Newly seen accounts have read-only access; administrators approve editors.
+Aplikasi internal untuk mencatat kasus dan pola penyalahgunaan jangka panjang yang telah ditinjau. Login memakai Wikimedia OAuth; hanya nama pengguna yang disetujui admin yang dapat mengakses aplikasi. Jangan masukkan data pribadi atau tuduhan yang belum didukung bukti publik.
 
-The database starts empty. Add only reviewed, relevant, publicly verifiable evidence. Do not record private personal information or unsupported allegations. A Wikimedia login identifies an account; it does not by itself establish that the account is trustworthy.
+## Requirement
 
-## Requirements
+Berlaku untuk Windows, Linux, dan macOS:
 
-- PHP 8.2 or newer with `curl`, `PDO`, and `pdo_mysql` enabled
-- Composer 2
-- MySQL 8.0 or a compatible MariaDB release
-- A Wikimedia OAuth 1.0a consumer key and secret
+- PHP **8.2+** dengan ekstensi `curl`, `PDO`, dan `pdo_mysql`
+- Composer **2**
+- MySQL **8.0+** atau MariaDB yang kompatibel
+- Akses internet dan consumer Wikimedia OAuth 1.0a untuk menguji proses login
 
-## Local setup
+Toolforge menggunakan PHP **8.4**. Pastikan perintah `php`, `composer`, dan `mysql` tersedia di terminal. Cek instalasi dengan `php -v`, `php -m`, `composer --version`, dan `mysql --version`.
 
-1. Install the PHP requirements above, then install project dependencies:
+## Uji sintaksis
 
-   ```sh
-   composer install
-   ```
+Dari direktori utama proyek, pasang dependency dan validasi Composer:
 
-2. Create the database, then create its tables:
-
-   ```sh
-   mysql -u root -p -e "CREATE DATABASE ltaidwiki CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
-   mysql -u root -p ltaidwiki < database/schema.sql
-   ```
-
-3. Copy `.env.example` to `.env`. Set the database credentials, OAuth consumer key and secret, and the callback URL. The callback URL must exactly match the one registered with Wikimedia.
-
-4. Start the local PHP server:
-
-   ```sh
-   php -S 127.0.0.1:8000 -t public
-   ```
-
-5. Open `http://127.0.0.1:8000` and sign in with Wikimedia. An administrator can promote accounts to editor or administrator from **Kelola pengguna**.
-
-## Troubleshooting
-
-- If Composer reports that `pdo_mysql` is missing but `pdo_mysql.so` is installed, enable it for PHP in `php.ini` with `extension=pdo_mysql`, then restart PHP and run `composer install` again. For a one-time local server test on systems where the module file is already installed, run `php -d extension=pdo_mysql.so -S 127.0.0.1:8000 -t public` from the project root.
-- If the server returns 404 for `/`, make sure its document root is `public/`. The command above sets it explicitly.
-- If **Masuk dengan Wikimedia** reports that OAuth credentials are not configured, create `.env` from `.env.example` and fill in the consumer key and secret before trying again.
-
-## Wikimedia OAuth 1.0a
-
-Register an OAuth 1.0a consumer through Wikimedia's consumer registration page on Meta-Wiki. Use the exact callback URL `http://localhost:8000/?oauth=callback` for local development and enable the identity (`identify`) grant. Put the issued consumer key and secret in `.env`; never commit `.env` or expose these values to the browser. For deployment, register the HTTPS production callback separately and use that URL in both the consumer configuration and `WIKIMEDIA_CALLBACK_URL`.
-
-The application requests temporary credentials, redirects the user to Wikimedia for authorization, exchanges the verifier for token credentials, and calls the OAuth identify endpoint. It stores the stable Wikimedia user ID and username, not OAuth access tokens. Cookies are HTTP-only and use `SameSite=Lax`; state-changing forms require a CSRF token.
-
-## Access model
-
-- An administrator must add a Wikimedia username to `authorized_users` before it can sign in. Unknown OAuth identities are rejected without creating a `users` row.
-- Administrators manage the approved username list at `/panel-admin/`, assigning `user` or `admin` access and revoking access when needed.
-- Removing a name revokes app access on the next request, but retains the corresponding `users` row so existing case records and audit references remain valid.
-- Administrators cannot remove or demote themselves, and the final administrator cannot be removed or demoted.
-
-For a fresh database, add the first admin before OAuth sign-in:
-
-```sql
-INSERT INTO authorized_users (username, role) VALUES ('ExactWikimediaUsername', 'admin');
+```sh
+composer install
+composer validate --strict
+composer check-platform-reqs
 ```
 
-The app is intended for deployment behind HTTPS. Restrict database credentials to this application's database, back up the database, and review access and retention practices before using real moderation data.
+Lint semua file PHP tanpa menjalankan aplikasi:
 
-## Toolforge deployment
+**Linux / macOS (Terminal):**
 
-Toolforge's PHP 8.4 web service serves PHP files from `$HOME/public_html` at `https://<tool-name>.toolforge.org/`. Publish the contents of this repository's `public_html/` directory as the document root, and keep `app/`, `views/`, `.env`, and `vendor/` outside the web root. Install Composer dependencies in the Toolforge PHP 8.4 environment (`composer install --no-dev --optimize-autoloader`) before starting or restarting the web service.
+```sh
+find app public_html -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+```
 
-Create a writable ToolsDB database for the tool account (its name must be `<credential-user>__<database-name>`). In `.env`, set `DB_HOST=tools.db.svc.wikimedia.cloud` and `DB_NAME` to that full database name. The app reads the database username and password from `$HOME/replica.my.cnf` when `DB_USER` and `DB_PASSWORD` are blank. Use ToolsDB, not the read-only Wiki Replica databases, for this app's tables and case records. Apply `database/schema.sql` to the selected database using the Toolforge MariaDB client; the schema only creates tables in the currently selected database.
+**Windows (PowerShell):**
 
-Register the OAuth consumer with the exact production callback `https://<tool-name>.toolforge.org/oauth.php?callback=1`, then set the same value as `WIKIMEDIA_CALLBACK_URL`. Keep the consumer secret outside the repository and configure it in the Toolforge runtime environment or a private `.env` file. Start the PHP service with `toolforge webservice php8.4 start`; inspect Toolforge webservice logs and `$HOME/error.log` if requests fail. OAuth grants identify the Wikimedia account for this application's login; the app does not query or expose private IP, ISP, or geolocation data.
+```powershell
+Get-ChildItem app,public_html -Filter *.php -Recurse | ForEach-Object {
+    php -l $_.FullName
+    if ($LASTEXITCODE -ne 0) { exit 1 }
+}
+```
 
-For an existing database with the old `pending/user/admin` enum, run `database/migrations/20261128_authorized_user_allowlist.sql` once. It creates `authorized_users`, copies existing `user` and `admin` accounts into it, leaves old pending accounts unapproved, and removes `pending` from the enum. Fresh installs should use the current `database/schema.sql` and should not run the migration.
+Setiap file harus menampilkan `No syntax errors detected`. Proyek ini belum menyediakan automated test suite; lint hanya memeriksa sintaksis PHP, bukan alur aplikasi.
+
+## Uji coba lokal (sandbox)
+
+Gunakan database lokal khusus pengujian—jangan memakai database produksi.
+
+1. Buat database dan impor skema. Buka MySQL client dari direktori proyek:
+
+   ```sh
+   mysql -u root -p
+   ```
+
+   Jalankan perintah berikut di prompt MySQL:
+
+   ```sql
+   CREATE DATABASE ltaidwiki CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   USE ltaidwiki;
+   SOURCE database/schema.sql;
+   ```
+
+2. Salin `.env.example` menjadi `.env` (`cp .env.example .env` di Linux/macOS, atau `Copy-Item .env.example .env` di PowerShell). Isi kredensial database lokal dan consumer key/secret Wikimedia. Atur callback berikut, persis sama dengan yang didaftarkan pada consumer:
+
+   ```dotenv
+   APP_ENV=local
+   APP_URL=http://localhost:8000
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_NAME=ltaidwiki
+   DB_USER=...
+   DB_PASSWORD=...
+   WIKIMEDIA_CALLBACK_URL=http://localhost:8000/oauth.php?callback=1
+   ```
+
+   Daftarkan callback tersebut pada consumer OAuth Wikimedia dan aktifkan grant identitas (`identify`). Jangan bagikan atau commit `.env`.
+
+3. Tambahkan akun Wikimedia penguji sebagai admin awal. Ganti nilainya dengan nama pengguna persis seperti di Wikimedia:
+
+   ```sql
+   INSERT INTO authorized_users (username, role)
+   VALUES ('NamaPenggunaPenguji', 'admin');
+   ```
+
+4. Jalankan server dari direktori utama proyek:
+
+   ```sh
+   php -S 127.0.0.1:8000 -t public_html
+   ```
+
+5. Buka <http://localhost:8000>, login, lalu coba alur yang diperlukan. Hentikan server dengan `Ctrl+C`.
+
+Jika ekstensi `pdo_mysql` tidak aktif, aktifkan pada konfigurasi `php.ini` yang dipakai CLI, lalu cek kembali dengan `php -m`. Pastikan document root tetap `public_html`.
+
+## Rilis atau pemeliharaan di Toolforge
+
+Uji sintaksis dan alur penting di sandbox terlebih dahulu. Untuk deploy atau pembaruan:
+
+1. Cadangkan berkas aplikasi dan ToolsDB sebelum perubahan.
+2. Tempatkan root proyek langsung di `$HOME`, sehingga document root-nya `$HOME/public_html`. Pastikan direktori itu berisi konten dari `public_html/` proyek, sedangkan `app/`, `vendor/`, `.env`, dan berkas proyek lain tetap di `$HOME` (di luar document root). Dari `$HOME`, pasang dependency produksi:
+
+   ```sh
+   composer install --no-dev --optimize-autoloader
+   ```
+
+3. Gunakan ToolsDB untuk data aplikasi, bukan Wiki Replica yang read-only. Nama database berbentuk `<credential-user>__<database-name>`; set `DB_HOST=tools.db.svc.wikimedia.cloud` dan `DB_NAME` ke nama lengkap tersebut. Untuk autentikasi, isi `DB_USER`/`DB_PASSWORD` di lingkungan Toolforge atau biarkan kosong agar aplikasi memakai `$HOME/replica.my.cnf`.
+4. Untuk instalasi baru, pilih database yang benar lalu jalankan `database/schema.sql`. Untuk database lama dengan enum `pending/user/admin`, jalankan migrasi `database/migrations/20261128_authorized_user_allowlist.sql` **satu kali**; jangan jalankan migrasi itu pada instalasi baru.
+5. Atur `APP_ENV=production`, `APP_URL=https://<tool-name>.toolforge.org`, rahasia OAuth, dan callback yang sama persis pada consumer Wikimedia:
+
+   ```text
+   https://<tool-name>.toolforge.org/oauth.php?callback=1
+   ```
+
+   Simpan rahasia di lingkungan runtime atau `.env` privat di luar document root. Pastikan nama admin awal sudah ada di `authorized_users`.
+6. Mulai layanan pertama kali dengan `toolforge webservice php8.4 start`; setelah pembaruan, gunakan `toolforge webservice php8.4 restart`. Jika gagal, periksa log webservice Toolforge dan `$HOME/error.log`, lalu validasi kembali konfigurasi serta koneksi database.
+
+Gunakan HTTPS di produksi, batasi akses kredensial database pada database aplikasi, dan tinjau kebijakan akses serta retensi data sebelum memasukkan catatan nyata.
